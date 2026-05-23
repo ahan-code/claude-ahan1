@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Dragon Flight</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+body { font-family: 'Press Start 2P', monospace; color: #fff; }
+
+#gameCanvas { display: block; width: 100%; height: 100%; }
+
+.page { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(180deg, #0a0015 0%, #0d0030 40%, #050010 100%); z-index: 10; }
+.page.active { display: flex; }
+
+/* ---- STARS BG ---- */
+.stars-bg { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.star { position: absolute; border-radius: 50%; background: #fff; animation: twinkle 3s infinite alternate; }
+@keyframes twinkle { 0%{opacity:.2} 100%{opacity:1} }
+
+/* ---- HOME PAGE ---- */
+#homePage { gap: 0; }
+.home-title { font-size: clamp(18px,4vw,36px); color: #ff6b35; text-shadow: 0 0 20px #ff6b35, 0 0 40px #ff4400; margin-bottom: 8px; z-index:1; }
+.home-subtitle { font-size: clamp(8px,1.5vw,12px); color: #aaa; margin-bottom: 30px; z-index:1; }
+
+#dragonCanvas { width: 200px; height: 120px; z-index:1; margin-bottom: 20px; }
+
+.stats-box { background: rgba(255,255,255,.05); border: 1px solid rgba(255,100,0,.3); border-radius: 12px; padding: 20px 30px; margin-bottom: 20px; z-index:1; min-width: 320px; }
+.stat-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: clamp(8px,1.2vw,11px); }
+.stat-row:last-child { margin-bottom: 0; }
+.stat-label { color: #aaa; }
+.stat-value { color: #ffd700; }
+.potion-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.potion-badge { padding: 3px 8px; border-radius: 4px; font-size: 8px; }
+.pb-green { background: rgba(0,200,80,.3); border: 1px solid #0c8; color:#0f0; }
+.pb-blue  { background: rgba(0,100,255,.3); border: 1px solid #08f; color:#8cf; }
+.pb-yellow{ background: rgba(255,200,0,.3);  border: 1px solid #fc0; color:#ff0; }
+.pb-red   { background: rgba(255,50,50,.3);  border: 1px solid #f44; color:#f88; }
+
+.btn { font-family: 'Press Start 2P', monospace; cursor: pointer; border: none; border-radius: 8px; padding: 14px 28px; font-size: clamp(9px,1.5vw,13px); transition: transform .1s, box-shadow .1s; }
+.btn:hover { transform: scale(1.05); }
+.btn:active { transform: scale(.97); }
+.btn-play { background: linear-gradient(135deg,#ff6b35,#c0392b); color:#fff; box-shadow: 0 4px 15px rgba(255,100,0,.5); margin: 6px; }
+.btn-brewery { background: linear-gradient(135deg,#8e44ad,#5b2c8e); color:#fff; box-shadow: 0 4px 15px rgba(150,0,255,.4); margin: 6px; }
+.btn-back { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); color:#fff; margin: 6px; padding: 10px 20px; font-size: 9px; }
+.btn-row { display:flex; flex-wrap:wrap; justify-content:center; z-index:1; }
+
+/* ---- BREWERY PAGE ---- */
+#breweryPage { justify-content: flex-start; padding: 20px; overflow-y: auto; gap: 16px; }
+.brewery-title { font-size: clamp(14px,3vw,24px); color: #c39bd3; text-shadow: 0 0 20px #9b59b6; z-index:1; }
+.gem-display { font-size: clamp(9px,1.5vw,13px); color: #ffd700; z-index:1; }
+.potion-cards { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; z-index:1; width:100%; max-width:800px; }
+.potion-card { background: rgba(255,255,255,.05); border-radius: 12px; padding: 18px; width: clamp(160px,40%,220px); border: 1px solid rgba(255,255,255,.1); }
+.card-name { font-size: 10px; margin-bottom: 8px; }
+.card-duration { font-size: 8px; color: #aaa; margin-bottom: 6px; }
+.card-effect { font-size: 7px; color: #ccc; margin-bottom: 10px; line-height:1.6; }
+.card-progress { height: 6px; background: rgba(255,255,255,.1); border-radius: 3px; margin-bottom: 8px; overflow:hidden; }
+.card-progress-fill { height: 100%; border-radius: 3px; transition: width .3s; }
+.card-level { font-size: 7px; color: #aaa; margin-bottom: 10px; }
+.btn-upgrade { font-family:'Press Start 2P',monospace; cursor:pointer; border:none; border-radius:6px; padding:8px 12px; font-size:7px; width:100%; transition:.1s; }
+.btn-upgrade:disabled { opacity:.4; cursor:not-allowed; }
+
+/* ---- GAME CANVAS PAGE ---- */
+#gamePage { background: #000; z-index: 5; padding: 0; }
+#gameCanvas { position: absolute; inset:0; width:100%; height:100%; }
+
+/* ---- HUD ---- */
+#hud { position: absolute; top:0; left:0; right:0; height:60px; display:flex; align-items:center; padding:0 12px; gap:12px; z-index:20; pointer-events:none; background: linear-gradient(to bottom, rgba(0,0,0,.7) 0%, transparent 100%); }
+#hearts { display:flex; gap:4px; align-items:center; }
+#potionSlots { display:flex; gap:6px; align-items:center; pointer-events:all; }
+.potion-slot { width:36px; height:36px; border-radius:50%; border:2px solid rgba(255,255,255,.3); display:flex; align-items:center; justify-content:center; font-size:8px; cursor:pointer; position:relative; transition:.1s; }
+.potion-slot.has-potion { border-color: rgba(255,255,255,.7); box-shadow: 0 0 8px currentColor; }
+.potion-slot.active-potion { animation: potionPulse .5s infinite alternate; }
+.potion-slot .cd-overlay { position:absolute; inset:0; border-radius:50%; background:rgba(0,0,0,.7); display:flex; align-items:center; justify-content:center; font-size:7px; }
+@keyframes potionPulse { from{transform:scale(1)} to{transform:scale(1.15)} }
+#scoreDisplay { flex:1; text-align:center; font-size: clamp(8px,1.5vw,12px); color:#ffd700; text-shadow: 0 0 8px #ffd700; }
+#gemDisplay { font-size: clamp(8px,1.5vw,11px); color:#0ff; text-shadow: 0 0 8px #0ff; }
+
+/* ---- ZONE BAR ---- */
+#zoneBar { position:absolute; bottom:80px; left:50%; transform:translateX(-50%); width:min(400px,90%); z-index:20; pointer-events:none; }
+#zoneLabel { font-size:8px; color:#aaa; margin-bottom:4px; text-align:center; }
+#zoneProgress { height:8px; background:rgba(255,255,255,.1); border-radius:4px; overflow:hidden; }
+#zoneProgressFill { height:100%; border-radius:4px; background:linear-gradient(90deg,#ff6b35,#ffd700); transition:width .1s; }
+
+/* ---- MOBILE CONTROLS ---- */
+#mobileControls { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; align-items:center; z-index:20; }
+.ctrl-btn { width:60px; height:60px; border-radius:50%; background:rgba(255,255,255,.15); border:2px solid rgba(255,255,255,.4); font-size:20px; display:flex; align-items:center; justify-content:center; cursor:pointer; user-select:none; -webkit-user-select:none; touch-action:none; }
+.ctrl-btn:active { background:rgba(255,255,255,.35); }
+#shootBtn { position:absolute; bottom:10px; right:16px; width:64px; height:64px; border-radius:50%; background:rgba(255,80,0,.3); border:2px solid rgba(255,80,0,.7); font-size:12px; display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:20; user-select:none; touch-action:none; }
+
+@media (hover:hover) and (pointer:fine) {
+  #mobileControls { display:none; }
+  #shootBtn { display:none; }
+}
+
+/* ---- OVERLAY SCREENS ---- */
+.overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:30; background:rgba(0,0,0,.8); gap:16px; }
+.overlay.hidden { display:none; }
+.overlay-title { font-size:clamp(16px,3vw,28px); }
+.overlay-sub { font-size:clamp(8px,1.5vw,12px); color:#aaa; }
+.overlay-score { font-size:clamp(10px,2vw,16px); color:#ffd700; }
+
+/* ---- LEVEL COMPLETE ---- */
+#levelComplete { background: rgba(0,20,50,.9); }
+#levelComplete .overlay-title { color: #4fc3f7; text-shadow:0 0 20px #4fc3f7; }
+
+/* ---- GAME OVER ---- */
+#gameOver .overlay-title { color:#f44; text-shadow:0 0 20px #f44; }
+</style>
+</head>
+<body>
+
+<!-- Stars background -->
+<div class="stars-bg" id="starsBg"></div>
+
+<!-- HOME PAGE -->
+<div class="page active" id="homePage">
+  <canvas id="dragonCanvas" width="200" height="120"></canvas>
+  <div class="home-title">DRAGON FLIGHT</div>
+  <div class="home-subtitle">Navigate the cosmos, slay the aliens</div>
+  <div class="stats-box">
+    <div class="stat-row"><span class="stat-label">HIGH SCORE</span><span class="stat-value" id="homeHighscore">0</span></div>
+    <div class="stat-row"><span class="stat-label">TOTAL GEMS</span><span class="stat-value" id="homeGems">💎 0</span></div>
+    <div class="stat-row">
+      <span class="stat-label">POTIONS</span>
+      <div class="potion-row">
+        <span class="potion-badge pb-green" id="homeRegen">Regen Lv0</span>
+        <span class="potion-badge pb-blue" id="homeShield">Shield Lv0</span>
+        <span class="potion-badge pb-yellow" id="homeSpeed">Speed Lv0</span>
+        <span class="potion-badge pb-red" id="homeShoot">Shoot Lv0</span>
+      </div>
+    </div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-play" onclick="startGame()">▶ PLAY</button>
+    <button class="btn btn-brewery" onclick="showBrewery()">⚗ BREWERY</button>
+  </div>
+</div>
+
+<!-- BREWERY PAGE -->
+<div class="page" id="breweryPage">
+  <div class="brewery-title">⚗ THE BREWERY</div>
+  <div class="gem-display" id="brewGems">💎 0 gems</div>
+  <div class="potion-cards" id="potionCards"></div>
+  <button class="btn btn-back" onclick="showHome()">← BACK</button>
+</div>
+
+<!-- GAME PAGE -->
+<div class="page" id="gamePage">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div id="hearts"></div>
+    <div id="potionSlots">
+      <div class="potion-slot" id="slot0" onclick="activatePotion(0)"></div>
+      <div class="potion-slot" id="slot1" onclick="activatePotion(1)"></div>
+      <div class="potion-slot" id="slot2" onclick="activatePotion(2)"></div>
+      <div class="potion-slot" id="slot3" onclick="activatePotion(3)"></div>
+    </div>
+    <div id="scoreDisplay">SCORE: 0</div>
+    <div id="gemDisplay">💎 0</div>
+  </div>
+
+  <!-- Zone bar -->
+  <div id="zoneBar">
+    <div id="zoneLabel">Planet Surface — 0 / 10,000 km</div>
+    <div id="zoneProgress"><div id="zoneProgressFill" style="width:0%"></div></div>
+  </div>
+
+  <!-- Mobile controls -->
+  <div id="mobileControls">
+    <div class="ctrl-btn" id="upBtn">▲</div>
+    <div class="ctrl-btn" id="downBtn">▼</div>
+  </div>
+  <div id="shootBtn" onclick="playerShoot()">🔥</div>
+
+  <!-- Overlays -->
+  <div class="overlay hidden" id="gameOver">
+    <div class="overlay-title">GAME OVER</div>
+    <div class="overlay-score" id="goScore">Score: 0</div>
+    <div class="overlay-sub" id="goGems">Gems: 0</div>
+    <button class="btn btn-play" onclick="startGame()">RETRY</button>
+    <button class="btn btn-back" onclick="showHome()">HOME</button>
+  </div>
+
+  <div class="overlay hidden" id="levelComplete">
+    <div class="overlay-title">LEVEL COMPLETE!</div>
+    <div class="overlay-score" id="lcLevel">Level 1 cleared</div>
+    <div class="overlay-sub" id="lcScore">Score: 0</div>
+    <button class="btn btn-play" onclick="nextLevel()">NEXT LEVEL →</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CONFIG
+// ============================================================
+const CONFIG = {
+  BASE_SPEED: 150,       // px/s
+  SPEED_PER_LEVEL: 20,
+  DRAGON_X: 120,
+  DRAGON_Y_SPEED: 280,
+  PROJECTILE_SPEED: 500,
+  ALIEN_SPAWN_INTERVAL: 2500, // ms
+  COLLECTIBLE_SPAWN_INTERVAL: 4000,
+  ZONE_DISTANCES: [10000, 6000, 20000], // km
+  ZONE_NAMES: ['Planet Surface', 'Atmosphere', 'Space'],
+  ZONE_BG: [
+    {sky1:'#1a0800', sky2:'#3d1500', ground:'#8b4513'},
+    {sky1:'#0a0030', sky2:'#1a0060', ground:'#1a0a4a'},
+    {sky1:'#000005', sky2:'#000015', ground:null}
+  ],
+  MAX_HEARTS: 6,        // half-hearts
+  STARTING_HEARTS: 6,
+  POTION_BASE_DURATION: 10,
+  POTION_DURATION_PER_UPGRADE: 5,
+  POTION_MAX_UPGRADES: 10,
+  POTION_UPGRADE_COST: 100,
+  POTION_SPEED_MULT: 1.2,
+  POTION_SHOOT_MULT: 1.2,
+  SCORE_PER_KILL: 100,
+  SCORE_PER_LEVEL: 500,
+  KM_PER_PIXEL: 0.5,    // tune: pixels of scroll → km
+  HEART_SIZE: 18,
+  MAX_POTIONS_HELD: 4,
+};
+
+// ============================================================
+// PERSISTENCE
+// ============================================================
+const Store = {
+  get(key, def) { try { const v = localStorage.getItem(key); return v === null ? def : JSON.parse(v); } catch(e){ return def; } },
+  set(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch(e){} },
+};
+
+function getHighscore() { return Store.get('df_highscore', 0); }
+function setHighscore(v) { Store.set('df_highscore', v); }
+function getGems() { return Store.get('df_gems', 0); }
+function setGems(v) { Store.set('df_gems', v); }
+function getUpgrades() { return Store.get('df_upgrades', {regen:0, shield:0, speed:0, shoot:0}); }
+function setUpgrades(v) { Store.set('df_upgrades', v); }
+
+// ============================================================
+// STARS BG (DOM, decorative)
+// ============================================================
+(function createStars() {
+  const bg = document.getElementById('starsBg');
+  for (let i = 0; i < 120; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    const sz = Math.random()*2.5+0.5;
+    s.style.cssText = `width:${sz}px;height:${sz}px;left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${Math.random()*3}s;animation-duration:${2+Math.random()*3}s;opacity:${Math.random()*.6+.2}`;
+    bg.appendChild(s);
+  }
+})();
+
+// ============================================================
+// HOME DRAGON (decorative canvas)
+// ============================================================
+function drawHomeDragon() {
+  const c = document.getElementById('dragonCanvas');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  drawDragonArt(ctx, 60, 60, 1, Date.now()/400);
+}
+setInterval(drawHomeDragon, 40);
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function showHome() {
+  updateHomeStats();
+  showPage('homePage');
+}
+function showBrewery() {
+  renderBrewery();
+  showPage('breweryPage');
+}
+function updateHomeStats() {
+  document.getElementById('homeHighscore').textContent = getHighscore().toLocaleString();
+  document.getElementById('homeGems').textContent = '💎 ' + getGems().toLocaleString();
+  const up = getUpgrades();
+  document.getElementById('homeRegen').textContent  = `Regen Lv${up.regen}`;
+  document.getElementById('homeShield').textContent = `Shield Lv${up.shield}`;
+  document.getElementById('homeSpeed').textContent  = `Speed Lv${up.speed}`;
+  document.getElementById('homeShoot').textContent  = `Shoot Lv${up.shoot}`;
+}
+updateHomeStats();
+
+// ============================================================
+// BREWERY
+// ============================================================
+const POTION_META = [
+  { key:'regen',  name:'Health Regen', color:'#00cc66', bg:'rgba(0,200,80,.2)',  border:'#0c8', effect:'Restores ½ heart/sec' },
+  { key:'shield', name:'Shield',       color:'#4488ff', bg:'rgba(0,100,255,.2)', border:'#48f', effect:'Absorbs ½ heart/hit' },
+  { key:'speed',  name:'Speed Boost',  color:'#ffcc00', bg:'rgba(255,200,0,.2)', border:'#fc0', effect:'1.2× speed multiplier' },
+  { key:'shoot',  name:'Fire Power',   color:'#ff4444', bg:'rgba(255,50,50,.2)', border:'#f44', effect:'1.2× shots per tap' },
+];
+
+function renderBrewery() {
+  const up = getUpgrades();
+  const gems = getGems();
+  document.getElementById('brewGems').textContent = '💎 ' + gems.toLocaleString() + ' gems';
+  const cards = document.getElementById('potionCards');
+  cards.innerHTML = '';
+  POTION_META.forEach(m => {
+    const lv = up[m.key];
+    const dur = CONFIG.POTION_BASE_DURATION + lv * CONFIG.POTION_DURATION_PER_UPGRADE;
+    const maxed = lv >= CONFIG.POTION_MAX_UPGRADES;
+    const canBuy = !maxed && gems >= CONFIG.POTION_UPGRADE_COST;
+    const card = document.createElement('div');
+    card.className = 'potion-card';
+    card.style.borderColor = m.border;
+    card.style.background = m.bg;
+    card.innerHTML = `
+      <div class="card-name" style="color:${m.color}">${m.name}</div>
+      <div class="card-duration">Duration: ${dur}s ${maxed?'(MAX)':''}</div>
+      <div class="card-effect">${m.effect}</div>
+      <div class="card-progress"><div class="card-progress-fill" style="width:${lv/CONFIG.POTION_MAX_UPGRADES*100}%;background:${m.color}"></div></div>
+      <div class="card-level">Level ${lv} / ${CONFIG.POTION_MAX_UPGRADES}</div>
+      <button class="btn-upgrade" style="background:${canBuy?m.bg:'rgba(100,100,100,.2)'};color:${m.color};border:1px solid ${m.border};"
+        ${canBuy?'':'disabled'} onclick="buyUpgrade('${m.key}')">
+        ${maxed ? 'MAXED' : '⬆ Upgrade (💎 100)'}
+      </button>`;
+    cards.appendChild(card);
+  });
+}
+
+function buyUpgrade(key) {
+  const gems = getGems();
+  if (gems < CONFIG.POTION_UPGRADE_COST) return;
+  const up = getUpgrades();
+  if (up[key] >= CONFIG.POTION_MAX_UPGRADES) return;
+  up[key]++;
+  setUpgrades(up);
+  setGems(gems - CONFIG.POTION_UPGRADE_COST);
+  renderBrewery();
+}
+
+// ============================================================
+// GAME STATE
+// ============================================================
+let G = {};  // game state
+let RAF = null;
+
+function makeGameState() {
+  return {
+    running: false,
+    paused: false,
+    level: 1,
+    zone: 0,           // 0=surface, 1=atmo, 2=space
+    zoneDistance: 0,   // km traveled in zone
+    totalDistance: 0,
+    score: 0,
+    runGems: 0,
+    health: CONFIG.STARTING_HEARTS,  // half-hearts
+
+    dragon: { x: CONFIG.DRAGON_X, y: 0, vy: 0, w: 64, h: 40, wingPhase: 0, invincible: 0 },
+    projectiles: [],
+    alien_projectiles: [],
+    aliens: [],
+    obstacles: [],
+    collectibles: [],
+    potions: [null,null,null,null],   // held potions
+    activeEffects: {},                // {type: {endTime, ...}}
+
+    // timers
+    lastTime: 0,
+    alienTimer: 0,
+    collectibleTimer: 0,
+    obstacleTimer: 0,
+    scrollX: 0,
+
+    // input
+    upHeld: false,
+    downHeld: false,
+
+    // potion cooldowns (reset per level)
+    potionUsed: [false,false,false,false],
+  };
+}
+
+// ============================================================
+// CANVAS
+// ============================================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  canvas.width  = canvas.offsetWidth  || window.innerWidth;
+  canvas.height = canvas.offsetHeight || window.innerHeight;
+  if (G.dragon) G.dragon.y = G.dragon.y || canvas.height / 2;
+}
+window.addEventListener('resize', resizeCanvas);
+
+// ============================================================
+// INPUT
+// ============================================================
+document.addEventListener('keydown', e => {
+  if (!G.running) return;
+  if (e.code === 'ArrowUp'   || e.code === 'KeyW') { e.preventDefault(); G.upHeld = true; }
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); G.downHeld = true; }
+  if (e.code === 'Space') { e.preventDefault(); playerShoot(); }
+  if (e.code === 'Digit1') activatePotion(0);
+  if (e.code === 'Digit2') activatePotion(1);
+  if (e.code === 'Digit3') activatePotion(2);
+  if (e.code === 'Digit4') activatePotion(3);
+});
+document.addEventListener('keyup', e => {
+  if (e.code === 'ArrowUp'   || e.code === 'KeyW') G.upHeld = false;
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') G.downHeld = false;
+});
+
+// Mobile controls
+function holdBtn(id, prop) {
+  const el = document.getElementById(id);
+  el.addEventListener('touchstart', e=>{ e.preventDefault(); G[prop]=true; }, {passive:false});
+  el.addEventListener('touchend',   e=>{ e.preventDefault(); G[prop]=false; }, {passive:false});
+  el.addEventListener('mousedown',  ()=>G[prop]=true);
+  el.addEventListener('mouseup',    ()=>G[prop]=false);
+}
+holdBtn('upBtn',   'upHeld');
+holdBtn('downBtn', 'downHeld');
+
+function playerShoot() {
+  if (!G.running) return;
+  const up = getUpgrades();
+  const shootEffect = G.activeEffects.shoot;
+  const shootMult = shootEffect && Date.now() < shootEffect.endTime ? CONFIG.POTION_SHOOT_MULT : 1;
+  const count = Math.ceil(1 * shootMult);
+  for (let i = 0; i < count; i++) {
+    const offset = (i - (count-1)/2) * 10;
+    G.projectiles.push({
+      x: G.dragon.x + G.dragon.w,
+      y: G.dragon.y + G.dragon.h/2 + offset,
+      vx: CONFIG.PROJECTILE_SPEED,
+      vy: 0,
+      w: 16, h: 6,
+      type: 'fire'
+    });
+  }
+}
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+function startGame() {
+  showPage('gamePage');
+  resizeCanvas();
+  G = makeGameState();
+  G.dragon.y = canvas.height / 2 - 20;
+  G.running = true;
+  hideOverlays();
+  if (RAF) cancelAnimationFrame(RAF);
+  G.lastTime = performance.now();
+  RAF = requestAnimationFrame(gameLoop);
+  spawnObstacleWave();
+}
+
+function gameLoop(now) {
+  if (!G.running) return;
+  const dt = Math.min((now - G.lastTime) / 1000, 0.05);
+  G.lastTime = now;
+  update(dt, now);
+  render();
+  RAF = requestAnimationFrame(gameLoop);
+}
+
+function currentSpeed() {
+  const speedEffect = G.activeEffects.speed;
+  const sm = speedEffect && Date.now() < speedEffect.endTime ? CONFIG.POTION_SPEED_MULT : 1;
+  return (CONFIG.BASE_SPEED + (G.level - 1) * CONFIG.SPEED_PER_LEVEL) * sm;
+}
+
+function update(dt, now) {
+  const W = canvas.width, H = canvas.height;
+  const spd = currentSpeed();
+
+  // Dragon movement
+  const d = G.dragon;
+  if (G.upHeld)   d.vy = -CONFIG.DRAGON_Y_SPEED;
+  else if (G.downHeld) d.vy = CONFIG.DRAGON_Y_SPEED;
+  else d.vy *= 0.85;
+
+  d.y += d.vy * dt;
+  d.y = Math.max(10, Math.min(H - d.h - 10, d.y));
+  d.wingPhase += dt * 8;
+  if (d.invincible > 0) d.invincible -= dt;
+
+  // Distance
+  const kmThisTick = spd * dt * CONFIG.KM_PER_PIXEL;
+  G.zoneDistance += kmThisTick;
+  G.totalDistance += kmThisTick;
+  G.scrollX += spd * dt;
+
+  // Score from distance
+  G.score = Math.floor(G.totalDistance) + G.runGems * 10 + (G.level - 1) * CONFIG.SCORE_PER_LEVEL;
+
+  // Zone completion
+  const zoneDist = CONFIG.ZONE_DISTANCES[G.zone];
+  if (G.zoneDistance >= zoneDist) {
+    G.zoneDistance -= zoneDist;
+    G.zone++;
+    if (G.zone >= 3) {
+      // Level complete
+      levelComplete();
+      return;
+    }
+    G.obstacles = [];
+    spawnObstacleWave();
+  }
+
+  // Timers
+  G.alienTimer += dt * 1000;
+  G.collectibleTimer += dt * 1000;
+
+  if (G.alienTimer >= CONFIG.ALIEN_SPAWN_INTERVAL / Math.sqrt(G.level)) {
+    G.alienTimer = 0;
+    spawnAlien();
+  }
+  if (G.collectibleTimer >= CONFIG.COLLECTIBLE_SPAWN_INTERVAL) {
+    G.collectibleTimer = 0;
+    if (Math.random() < 0.6) spawnCollectible();
+  }
+
+  // Projectiles
+  G.projectiles = G.projectiles.filter(p => {
+    p.x += p.vx * dt;
+    return p.x < W + 50;
+  });
+  G.alien_projectiles = G.alien_projectiles.filter(p => {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    return p.x > -50 && p.y > -50 && p.y < H + 50;
+  });
+
+  // Aliens
+  G.aliens = G.aliens.filter(a => {
+    a.x -= (a.speed + spd * 0.3) * dt;
+    a.y += Math.sin(a.floatPhase) * 30 * dt;
+    a.floatPhase += dt * a.floatFreq;
+    a.shootTimer += dt * 1000;
+    if (a.shootTimer >= a.shootInterval) {
+      a.shootTimer = 0;
+      alienShoot(a);
+    }
+    return a.x > -80;
+  });
+
+  // Obstacles (parallax scroll left)
+  G.obstacles.forEach(o => { o.x -= spd * dt; });
+  G.obstacles = G.obstacles.filter(o => o.x > -200);
+
+  // Spawn more obstacles as needed
+  G.obstacleTimer += dt * 1000;
+  if (G.obstacleTimer > 1200) {
+    G.obstacleTimer = 0;
+    if (Math.random() < 0.6) addObstacle();
+  }
+
+  // Collectibles
+  G.collectibles = G.collectibles.filter(c => {
+    c.x -= spd * dt * 0.8;
+    c.phase += dt * 3;
+    return c.x > -50;
+  });
+
+  // Active effects tick
+  if (G.activeEffects.regen) {
+    if (Date.now() < G.activeEffects.regen.endTime) {
+      G.activeEffects.regen.tick += dt;
+      if (G.activeEffects.regen.tick >= 1) {
+        G.activeEffects.regen.tick -= 1;
+        G.health = Math.min(CONFIG.MAX_HEARTS, G.health + 1);
+      }
+    } else {
+      delete G.activeEffects.regen;
+    }
+  }
+  ['shield','speed','shoot'].forEach(k => {
+    if (G.activeEffects[k] && Date.now() >= G.activeEffects[k].endTime) delete G.activeEffects[k];
+  });
+
+  // Collision: player projectiles vs aliens
+  G.projectiles.forEach(p => {
+    G.aliens.forEach(a => {
+      if (!a.dead && rectsOverlap(p, {x:a.x,y:a.y,w:a.w,h:a.h})) {
+        p.dead = true;
+        a.hp--;
+        if (a.hp <= 0) {
+          a.dead = true;
+          G.runGems++;
+          G.score += CONFIG.SCORE_PER_KILL;
+          spawnGemParticle(a.x, a.y);
+        }
+      }
+    });
+  });
+  G.projectiles = G.projectiles.filter(p => !p.dead);
+  G.aliens = G.aliens.filter(a => !a.dead);
+
+  // Collision: alien projectiles vs dragon
+  if (d.invincible <= 0) {
+    G.alien_projectiles.forEach(p => {
+      if (!p.dead && rectsOverlap(p, {x:d.x,y:d.y,w:d.w,h:d.h})) {
+        p.dead = true;
+        takeDamage(p.damage);
+      }
+    });
+    G.alien_projectiles = G.alien_projectiles.filter(p => !p.dead);
+  }
+
+  // Collision: dragon vs obstacles
+  if (d.invincible <= 0) {
+    for (const o of G.obstacles) {
+      if (obstacleHitsDragon(o, d)) {
+        triggerDeath();
+        return;
+      }
+    }
+  }
+
+  // Collision: dragon vs collectibles
+  G.collectibles = G.collectibles.filter(c => {
+    if (rectsOverlap({x:d.x,y:d.y,w:d.w,h:d.h}, {x:c.x-16,y:c.y-16,w:32,h:32})) {
+      collectItem(c);
+      return false;
+    }
+    return true;
+  });
+
+  updateHUD();
+}
+
+// ============================================================
+// COLLISION HELPERS
+// ============================================================
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + (a.h||8) > b.y;
+}
+
+function obstacleHitsDragon(o, d) {
+  if (o.type === 'mountain') {
+    // triangle: base at bottom, peak at (o.x+o.w/2, o.y)
+    // simplified: check if dragon rect overlaps bounding box AND is above baseline
+    if (d.x + d.w < o.x || d.x > o.x + o.w) return false;
+    const H = canvas.height;
+    if (d.y + d.h < o.y) return false; // above peak
+    // linear check along width
+    const dx = (d.x + d.w/2) - (o.x + o.w/2);
+    const halfW = o.w/2;
+    const ratio = 1 - Math.abs(dx)/halfW;
+    const peakY = o.y;
+    const slopeY = peakY + (H - peakY) * (1 - Math.max(0, ratio));
+    return d.y + d.h > Math.min(slopeY, H);
+  }
+  if (o.type === 'rocket') {
+    return rectsOverlap({x:d.x,y:d.y,w:d.w,h:d.h}, {x:o.x,y:o.y,w:o.w,h:o.h});
+  }
+  if (o.type === 'meteor') {
+    const cx = o.x, cy = o.y, r = o.r;
+    const nx = Math.max(d.x, Math.min(d.x+d.w, cx));
+    const ny = Math.max(d.y, Math.min(d.y+d.h, cy));
+    return (cx-nx)**2 + (cy-ny)**2 < r*r;
+  }
+  return false;
+}
+
+// ============================================================
+// SPAWNING
+// ============================================================
+function spawnObstacleWave() {
+  G.obstacles = [];
+  G.obstacleTimer = 0;
+  for (let i = 0; i < 5; i++) addObstacle(canvas.width + i * 400 + 200);
+}
+
+function addObstacle(startX) {
+  const W = canvas.width, H = canvas.height;
+  const x = startX !== undefined ? startX : W + 100 + Math.random()*300;
+  if (G.zone === 0) {
+    // Mountain
+    const w = 60 + Math.random()*80;
+    const h = 80 + Math.random()*180;
+    G.obstacles.push({ type:'mountain', x, y: H - h, w, h });
+  } else if (G.zone === 1) {
+    // Rocket
+    const w = 90 + Math.random()*40;
+    const hh = 28;
+    G.obstacles.push({ type:'rocket', x, y: Math.random()*(H-hh-60)+30, w, h:hh });
+  } else {
+    // Meteor
+    const r = 20 + Math.random()*35;
+    const vy = (Math.random()-.5)*60;
+    G.obstacles.push({ type:'meteor', x, y: Math.random()*(H-2*r)+r, r, vy, rot:Math.random()*Math.PI*2 });
+  }
+}
+
+function spawnAlien() {
+  const W = canvas.width, H = canvas.height;
+  const lv = G.level;
+  let hp, speed, shootInterval, damage;
+  if (lv <= 2)      { hp=1; speed=80;  shootInterval=2500; damage=0.5; }
+  else if (lv <= 5) { hp=2; speed=120; shootInterval=2000; damage=1; }
+  else              { hp=3; speed=160; shootInterval=1500; damage=1.5; }
+  speed += Math.random()*40 - 20;
+  G.aliens.push({
+    x: W + 20,
+    y: Math.random()*(H-80)+20,
+    w: 44, h: 44,
+    hp, speed, shootInterval, damage,
+    shootTimer: Math.random()*shootInterval,
+    floatPhase: Math.random()*Math.PI*2,
+    floatFreq: 1 + Math.random(),
+    phase: Math.random()*Math.PI*2,
+  });
+}
+
+function alienShoot(a) {
+  const d = G.dragon;
+  const tx = d.x + d.w/2, ty = d.y + d.h/2;
+  const dx = tx - a.x, dy = ty - a.y;
+  const len = Math.sqrt(dx*dx+dy*dy) || 1;
+  const spd = 200 + G.level*15;
+  G.alien_projectiles.push({
+    x: a.x, y: a.y + a.h/2,
+    vx: dx/len*spd, vy: dy/len*spd,
+    w:10, h:10,
+    damage: a.damage
+  });
+}
+
+function spawnCollectible() {
+  const W = canvas.width, H = canvas.height;
+  const types = ['gem', 'gem', 'gem', 'potion'];
+  const type = types[Math.floor(Math.random()*types.length)];
+  let potionType = null;
+  if (type === 'potion') {
+    const ptypes = ['regen','shield','speed','shoot'];
+    potionType = ptypes[Math.floor(Math.random()*ptypes.length)];
+  }
+  G.collectibles.push({
+    x: W + 50,
+    y: Math.random()*(H-80)+40,
+    type, potionType,
+    phase: Math.random()*Math.PI*2
+  });
+}
+
+function spawnGemParticle(x, y) {
+  G.collectibles.push({ x, y, type:'gem_particle', phase:0, vx:-30, vy:-60, life:1 });
+}
+
+function collectItem(c) {
+  if (c.type === 'gem') {
+    G.runGems++;
+  } else if (c.type === 'potion') {
+    const empty = G.potions.indexOf(null);
+    if (empty !== -1) {
+      G.potions[empty] = c.potionType;
+    }
+  }
+}
+
+// ============================================================
+// DAMAGE / DEATH
+// ============================================================
+function takeDamage(dmg) {
+  // Shield effect
+  if (G.activeEffects.shield && Date.now() < G.activeEffects.shield.endTime) {
+    dmg = Math.max(0, dmg - 0.5);
+  }
+  G.health -= dmg;
+  G.dragon.invincible = 1.2;
+  if (G.health <= 0) {
+    G.health = 0;
+    triggerDeath();
+  }
+}
+
+function triggerDeath() {
+  G.running = false;
+  // Save gems and highscore
+  const totalGems = getGems() + G.runGems;
+  setGems(totalGems);
+  const hs = Math.max(getHighscore(), G.score);
+  setHighscore(hs);
+  document.getElementById('goScore').textContent = 'Score: ' + G.score.toLocaleString();
+  document.getElementById('goGems').textContent = '💎 Gems earned: ' + G.runGems;
+  document.getElementById('gameOver').classList.remove('hidden');
+}
+
+function levelComplete() {
+  G.running = false;
+  const totalGems = getGems() + G.runGems;
+  setGems(totalGems);
+  const hs = Math.max(getHighscore(), G.score);
+  setHighscore(hs);
+  document.getElementById('lcLevel').textContent = 'Level ' + G.level + ' cleared!';
+  document.getElementById('lcScore').textContent = 'Score: ' + G.score.toLocaleString();
+  document.getElementById('levelComplete').classList.remove('hidden');
+}
+
+function nextLevel() {
+  hideOverlays();
+  G.level++;
+  G.zone = 0;
+  G.zoneDistance = 0;
+  G.potionUsed = [false,false,false,false];
+  G.running = true;
+  G.dragon.y = canvas.height/2;
+  G.dragon.invincible = 0;
+  G.obstacles = [];
+  G.aliens = [];
+  G.alien_projectiles = [];
+  G.projectiles = [];
+  G.alienTimer = 0;
+  G.activeEffects = {};
+  spawnObstacleWave();
+  G.lastTime = performance.now();
+  RAF = requestAnimationFrame(gameLoop);
+}
+
+function hideOverlays() {
+  document.getElementById('gameOver').classList.add('hidden');
+  document.getElementById('levelComplete').classList.add('hidden');
+}
+
+// ============================================================
+// POTIONS
+// ============================================================
+function activatePotion(idx) {
+  if (!G.running) return;
+  const type = G.potions[idx];
+  if (!type || G.potionUsed[idx]) return;
+  const up = getUpgrades();
+  const dur = (CONFIG.POTION_BASE_DURATION + up[type] * CONFIG.POTION_DURATION_PER_UPGRADE) * 1000;
+  G.potionUsed[idx] = true;
+  const endTime = Date.now() + dur;
+  if (type === 'regen') G.activeEffects.regen = { endTime, tick:0 };
+  else G.activeEffects[type] = { endTime };
+}
+
+// ============================================================
+// HUD UPDATE
+// ============================================================
+function updateHUD() {
+  // Hearts
+  const hh = document.getElementById('hearts');
+  hh.innerHTML = '';
+  const full = Math.floor(G.health / 2);
+  const half = G.health % 2;
+  const empty = Math.floor((CONFIG.MAX_HEARTS - G.health) / 2);
+  for (let i = 0; i < full; i++)  hh.innerHTML += `<span style="font-size:${CONFIG.HEART_SIZE}px">❤️</span>`;
+  if (half)                        hh.innerHTML += `<span style="font-size:${CONFIG.HEART_SIZE}px">💔</span>`;
+  for (let i = 0; i < empty; i++) hh.innerHTML += `<span style="font-size:${CONFIG.HEART_SIZE}px;opacity:.3">🖤</span>`;
+
+  // Potion slots
+  const PCOLORS = {regen:'#0c8',shield:'#48f',speed:'#fc0',shoot:'#f44'};
+  const PEMOJI  = {regen:'🟢',shield:'🔵',speed:'🟡',shoot:'🔴'};
+  for (let i = 0; i < 4; i++) {
+    const sl = document.getElementById('slot' + i);
+    const type = G.potions[i];
+    sl.className = 'potion-slot' + (type ? ' has-potion' : '') + (type && G.activeEffects[type] ? ' active-potion' : '');
+    sl.style.color = type ? PCOLORS[type] : '#444';
+    sl.style.borderColor = type ? PCOLORS[type] : 'rgba(255,255,255,.2)';
+    sl.style.boxShadow = type ? `0 0 8px ${PCOLORS[type]}` : 'none';
+    if (!type) { sl.innerHTML = `<span style="color:#444;font-size:10px">${i+1}</span>`; continue; }
+    if (G.potionUsed[i]) {
+      const eff = G.activeEffects[type];
+      const rem = eff ? Math.ceil((eff.endTime - Date.now())/1000) : 0;
+      sl.innerHTML = `${PEMOJI[type]}<div class="cd-overlay">${rem>0?rem:'✓'}</div>`;
+    } else {
+      sl.innerHTML = PEMOJI[type];
+    }
+  }
+
+  // Score
+  document.getElementById('scoreDisplay').textContent = 'SCORE: ' + G.score.toLocaleString();
+  document.getElementById('gemDisplay').textContent = '💎 ' + G.runGems;
+
+  // Zone bar
+  const zones = CONFIG.ZONE_DISTANCES;
+  const total = zones[G.zone];
+  const pct = Math.min(100, G.zoneDistance / total * 100);
+  document.getElementById('zoneProgressFill').style.width = pct + '%';
+  document.getElementById('zoneLabel').textContent =
+    `${CONFIG.ZONE_NAMES[G.zone]} — ${Math.floor(G.zoneDistance).toLocaleString()} / ${total.toLocaleString()} km`;
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function render() {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  drawBackground(W, H);
+  drawObstacles(W, H);
+  drawCollectibles();
+  drawProjectiles();
+  drawAliens();
+  drawAlienProjectiles();
+  drawDragonEntity();
+}
+
+// ---- BACKGROUND ----
+function drawBackground(W, H) {
+  const z = G.zone;
+  const bg = CONFIG.ZONE_BG[z];
+
+  // Sky gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, bg.sky1);
+  grad.addColorStop(1, bg.sky2);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Parallax stars
+  drawParallaxStars(W, H);
+
+  // Zone specific bg elements
+  if (z === 0) drawPlanetBg(W, H);
+  if (z === 1) drawAtmoBg(W, H);
+  if (z === 2) drawSpaceBg(W, H);
+}
+
+let starLayers = null;
+function initStarLayers() {
+  starLayers = [];
+  for (let l = 0; l < 3; l++) {
+    const layer = [];
+    const count = 40 + l*30;
+    for (let i = 0; i < count; i++) {
+      layer.push({ x:Math.random(), y:Math.random(), r:(l+1)*0.6, opacity:Math.random()*0.6+0.2 });
+    }
+    starLayers.push(layer);
+  }
+}
+
+function drawParallaxStars(W, H) {
+  if (!starLayers) initStarLayers();
+  const speeds = [0.1, 0.3, 0.6];
+  starLayers.forEach((layer, li) => {
+    layer.forEach(s => {
+      const x = ((s.x * W - G.scrollX * speeds[li]) % W + W) % W;
+      ctx.beginPath();
+      ctx.arc(x, s.y * H, s.r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(255,255,255,${s.opacity})`;
+      ctx.fill();
+    });
+  });
+}
+
+function drawPlanetBg(W, H) {
+  // Rocky terrain silhouette at bottom
+  ctx.fillStyle = '#4a1800';
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  const step = 40;
+  for (let x = 0; x <= W; x += step) {
+    const seed = Math.floor((x + G.scrollX * 0.2) / step);
+    const h = pseudoRand(seed) * 40 + 15;
+    ctx.lineTo(x, H - h);
+  }
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawAtmoBg(W, H) {
+  // Nebula-like clouds
+  ctx.save();
+  const t = G.scrollX * 0.15;
+  for (let i = 0; i < 4; i++) {
+    const x = ((i*300 - t*0.5) % (W+200) + W + 200) % (W+200) - 100;
+    const y = 80 + i*60;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, 120);
+    grad.addColorStop(0, 'rgba(100,60,180,.12)');
+    grad.addColorStop(1, 'rgba(100,60,180,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+  }
+  ctx.restore();
+}
+
+function drawSpaceBg(W, H) {
+  // Nebula
+  ctx.save();
+  const t = G.scrollX * 0.1;
+  for (let i = 0; i < 3; i++) {
+    const x = ((i*400 - t*0.3) % (W+300) + W+300) % (W+300) - 150;
+    const y = H*0.3 + i*100;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, 180);
+    grad.addColorStop(0, `rgba(${40+i*30},0,${100+i*40},.1)`);
+    grad.addColorStop(1, 'rgba(0,0,40,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,W,H);
+  }
+  ctx.restore();
+}
+
+function pseudoRand(seed) {
+  const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+// ---- OBSTACLES ----
+function drawObstacles(W, H) {
+  G.obstacles.forEach(o => {
+    if (o.type === 'mountain') drawMountain(o, H);
+    if (o.type === 'rocket')   drawRocket(o);
+    if (o.type === 'meteor')   drawMeteor(o);
+  });
+}
+
+function drawMountain(o, H) {
+  ctx.save();
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  ctx.beginPath();
+  ctx.moveTo(o.x, H);
+  ctx.lineTo(o.x + o.w/2 + 10, o.y + 10);
+  ctx.lineTo(o.x + o.w + 10, H);
+  ctx.closePath();
+  ctx.fill();
+  // Mountain
+  const grad = ctx.createLinearGradient(o.x, o.y, o.x+o.w, H);
+  grad.addColorStop(0, '#c0522a');
+  grad.addColorStop(1, '#6b2a10');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(o.x, H);
+  ctx.lineTo(o.x + o.w/2, o.y);
+  ctx.lineTo(o.x + o.w, H);
+  ctx.closePath();
+  ctx.fill();
+  // Snow cap
+  ctx.fillStyle = '#ddd';
+  ctx.beginPath();
+  ctx.moveTo(o.x + o.w/2, o.y);
+  ctx.lineTo(o.x + o.w/2 - 12, o.y + 30);
+  ctx.lineTo(o.x + o.w/2 + 12, o.y + 30);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawRocket(o) {
+  ctx.save();
+  ctx.translate(o.x + o.w, o.y + o.h/2);
+  // Body
+  ctx.fillStyle = '#aaa';
+  ctx.fillRect(-o.w, -o.h/2, o.w, o.h);
+  // Nose
+  ctx.fillStyle = '#e74c3c';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-14, -o.h/2);
+  ctx.lineTo(-14, o.h/2);
+  ctx.closePath();
+  ctx.fill();
+  // Fin
+  ctx.fillStyle = '#888';
+  ctx.beginPath();
+  ctx.moveTo(-o.w, -o.h/2);
+  ctx.lineTo(-o.w-14, -o.h/2-12);
+  ctx.lineTo(-o.w, -o.h/2+8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-o.w, o.h/2);
+  ctx.lineTo(-o.w-14, o.h/2+12);
+  ctx.lineTo(-o.w, o.h/2-8);
+  ctx.closePath();
+  ctx.fill();
+  // Flame
+  const t = Date.now()/80;
+  const fl = 18 + Math.sin(t)*6;
+  const flGrad = ctx.createLinearGradient(-o.w-fl, 0, -o.w, 0);
+  flGrad.addColorStop(0, 'rgba(255,200,0,0)');
+  flGrad.addColorStop(0.4, 'rgba(255,100,0,.8)');
+  flGrad.addColorStop(1, 'rgba(255,50,0,.9)');
+  ctx.fillStyle = flGrad;
+  ctx.beginPath();
+  ctx.ellipse(-o.w - fl/2, 0, fl/2, o.h/3, 0, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawMeteor(o) {
+  ctx.save();
+  ctx.translate(o.x, o.y);
+  ctx.rotate(o.rot || 0);
+  const r = o.r;
+  // Glow
+  const glow = ctx.createRadialGradient(0,0,0,0,0,r*1.5);
+  glow.addColorStop(0, 'rgba(255,100,0,.2)');
+  glow.addColorStop(1, 'rgba(255,100,0,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(-r*1.5,-r*1.5,r*3,r*3);
+  // Rock
+  ctx.fillStyle = '#7a5c3a';
+  ctx.beginPath();
+  const pts = 7;
+  for (let i = 0; i < pts; i++) {
+    const a = (i/pts)*Math.PI*2;
+    const rr = r * (0.7 + pseudoRand(i)*0.5);
+    i===0 ? ctx.moveTo(Math.cos(a)*rr, Math.sin(a)*rr) : ctx.lineTo(Math.cos(a)*rr, Math.sin(a)*rr);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#a07848';
+  ctx.beginPath();
+  ctx.arc(-r*0.2, -r*0.2, r*0.35, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+  // update rotation
+  o.rot += 0.01;
+}
+
+// ---- ALIENS ----
+function drawAliens() {
+  G.aliens.forEach(a => drawAlien(a));
+}
+
+function drawAlien(a) {
+  ctx.save();
+  ctx.translate(a.x + a.w/2, a.y + a.h/2);
+  const t = Date.now()/500;
+  ctx.scale(1 + Math.sin(t)*0.05, 1 + Math.cos(t)*0.05);
+
+  const lv = G.level;
+  let bodyColor, eyeColor, glowColor;
+  if (lv <= 2)      { bodyColor='#44bb44'; eyeColor='#fff'; glowColor='rgba(0,200,0,.3)'; }
+  else if (lv <= 5) { bodyColor='#bb44bb'; eyeColor='#ff0'; glowColor='rgba(200,0,200,.3)'; }
+  else              { bodyColor='#cc2222'; eyeColor='#ff0'; glowColor='rgba(255,0,0,.4)'; }
+
+  // Glow
+  const gGrad = ctx.createRadialGradient(0,0,0,0,0,a.w/2*1.5);
+  gGrad.addColorStop(0, glowColor);
+  gGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = gGrad;
+  ctx.fillRect(-a.w,-a.h,-a.w/2*1.5,-a.h/2*1.5);
+
+  // Body
+  ctx.fillStyle = bodyColor;
+  ctx.beginPath();
+  ctx.ellipse(0, 2, a.w/2, a.h/2-4, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  // Dome
+  ctx.fillStyle = 'rgba(180,230,255,.5)';
+  ctx.beginPath();
+  ctx.ellipse(0, -4, a.w/3, a.h/3, 0, Math.PI, 0);
+  ctx.fill();
+
+  // Eyes
+  ctx.fillStyle = eyeColor;
+  ctx.beginPath(); ctx.arc(-7, 0, 4, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(7, 0, 4, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#000';
+  ctx.beginPath(); ctx.arc(-7, 0, 2, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(7, 0, 2, 0, Math.PI*2); ctx.fill();
+
+  // HP pips
+  for (let i = 0; i < a.hp; i++) {
+    ctx.fillStyle = '#f00';
+    ctx.fillRect(-a.w/2 + i*8, -a.h/2 - 8, 6, 4);
+  }
+
+  ctx.restore();
+}
+
+// ---- ALIEN PROJECTILES ----
+function drawAlienProjectiles() {
+  G.alien_projectiles.forEach(p => {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    const grd = ctx.createRadialGradient(0,0,0,0,0,8);
+    grd.addColorStop(0, 'rgba(255,50,50,1)');
+    grd.addColorStop(1, 'rgba(255,100,0,0)');
+    ctx.fillStyle = grd;
+    ctx.beginPath(); ctx.arc(0,0,8,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  });
+}
+
+// ---- PLAYER PROJECTILES ----
+function drawProjectiles() {
+  G.projectiles.forEach(p => {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    const grd = ctx.createLinearGradient(-p.w, 0, 0, 0);
+    grd.addColorStop(0, 'rgba(255,200,0,0)');
+    grd.addColorStop(1, 'rgba(255,80,0,1)');
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, p.w/2, p.h/2, 0, 0, Math.PI*2);
+    ctx.fill();
+    // tip glow
+    const t = ctx.createRadialGradient(p.w/2, 0, 0, p.w/2, 0, 10);
+    t.addColorStop(0, 'rgba(255,255,200,.9)');
+    t.addColorStop(1, 'rgba(255,100,0,0)');
+    ctx.fillStyle = t;
+    ctx.beginPath(); ctx.arc(p.w/2, 0, 10, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  });
+}
+
+// ---- COLLECTIBLES ----
+function drawCollectibles() {
+  G.collectibles.forEach(c => {
+    if (c.type === 'gem') drawGem(c.x, c.y, c.phase);
+    if (c.type === 'potion') drawPotionItem(c.x, c.y, c.potionType, c.phase);
+    if (c.type === 'gem_particle') drawGemParticle(c);
+  });
+  // update particle life
+  G.collectibles = G.collectibles.filter(c => {
+    if (c.type === 'gem_particle') {
+      c.life -= 0.03;
+      c.x += (c.vx||0) * 0.016;
+      c.y += (c.vy||0) * 0.016;
+      return c.life > 0;
+    }
+    return true;
+  });
+}
+
+function drawGem(x, y, phase) {
+  ctx.save();
+  ctx.translate(x, y + Math.sin(phase)*4);
+  ctx.rotate(phase * 0.5);
+  const s = 10;
+  const grad = ctx.createRadialGradient(0,-s/2,0,0,0,s*1.2);
+  grad.addColorStop(0, '#aaffee');
+  grad.addColorStop(0.4, '#00ccbb');
+  grad.addColorStop(1, '#006655');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(0, -s);
+  ctx.lineTo(s*0.7, 0);
+  ctx.lineTo(0, s);
+  ctx.lineTo(-s*0.7, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.5)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawGemParticle(c) {
+  ctx.save();
+  ctx.globalAlpha = c.life;
+  drawGem(c.x, c.y, c.phase);
+  ctx.restore();
+}
+
+function drawPotionItem(x, y, type, phase) {
+  const PCOL = {regen:'#00cc66', shield:'#4488ff', speed:'#ffcc00', shoot:'#ff4444'};
+  const col = PCOL[type] || '#fff';
+  ctx.save();
+  ctx.translate(x, y + Math.sin(phase)*5);
+  // Glow
+  const grd = ctx.createRadialGradient(0,0,0,0,0,18);
+  grd.addColorStop(0, col.replace(')',',0.4)').replace('rgb','rgba'));
+  grd.addColorStop(1, 'transparent');
+  ctx.fillStyle = grd;
+  ctx.fillRect(-18,-18,36,36);
+  // Bottle body
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.roundRect(-6, -4, 12, 14, 3);
+  ctx.fill();
+  // Neck
+  ctx.fillStyle = col;
+  ctx.fillRect(-3, -10, 6, 8);
+  // Cork
+  ctx.fillStyle = '#c8a060';
+  ctx.fillRect(-3, -12, 6, 3);
+  // Sparkle
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 1.5;
+  const sp = phase * 2;
+  ctx.beginPath(); ctx.moveTo(Math.cos(sp)*10, Math.sin(sp)*10); ctx.lineTo(Math.cos(sp)*15, Math.sin(sp)*15); ctx.stroke();
+  ctx.restore();
+}
+
+// ---- DRAGON ----
+function drawDragonEntity() {
+  const d = G.dragon;
+  if (d.invincible > 0 && Math.floor(d.invincible * 8) % 2 === 0) return; // blink
+  drawDragonArt(ctx, d.x + d.w/2, d.y + d.h/2, 1, d.wingPhase);
+  // Fire breath when shooting
+  if (G.projectiles.length > 0) {
+    ctx.save();
+    ctx.translate(d.x + d.w + 2, d.y + d.h/2);
+    const fl = ctx.createLinearGradient(0,0,30,0);
+    fl.addColorStop(0,'rgba(255,200,50,.9)');
+    fl.addColorStop(0.5,'rgba(255,80,0,.7)');
+    fl.addColorStop(1,'rgba(255,0,0,0)');
+    ctx.fillStyle = fl;
+    ctx.beginPath();
+    ctx.ellipse(15, 0, 18, 8, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawDragonArt(ctx, cx, cy, scale, phase) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+
+  const t = phase;
+
+  // Tail
+  ctx.strokeStyle = '#c0392b';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-20, 5);
+  ctx.quadraticCurveTo(-36, 10 + Math.sin(t)*6, -46, 0);
+  ctx.stroke();
+  ctx.fillStyle = '#e74c3c';
+  ctx.beginPath();
+  ctx.moveTo(-46, 0);
+  ctx.lineTo(-52, -6);
+  ctx.lineTo(-50, 4);
+  ctx.closePath();
+  ctx.fill();
+
+  // Wings
+  const wingY = Math.sin(t) * 14;
+  // Back wing
+  ctx.fillStyle = 'rgba(100,20,150,.7)';
+  ctx.beginPath();
+  ctx.moveTo(-8, 0);
+  ctx.quadraticCurveTo(-16, wingY - 28, -4, wingY - 40);
+  ctx.quadraticCurveTo(8, wingY - 20, 2, 0);
+  ctx.closePath();
+  ctx.fill();
+  // Front wing
+  ctx.fillStyle = 'rgba(150,30,200,.85)';
+  ctx.beginPath();
+  ctx.moveTo(-4, -4);
+  ctx.quadraticCurveTo(-2, wingY - 36, 14, wingY - 44);
+  ctx.quadraticCurveTo(22, wingY - 18, 10, -4);
+  ctx.closePath();
+  ctx.fill();
+  // Wing veins
+  ctx.strokeStyle = 'rgba(200,100,255,.4)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-4, -4); ctx.lineTo(10, wingY - 38); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(2, -2);  ctx.lineTo(18, wingY - 28); ctx.stroke();
+
+  // Body
+  ctx.fillStyle = '#c0392b';
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 20, 13, 0, 0, Math.PI*2);
+  ctx.fill();
+  // Belly
+  ctx.fillStyle = '#f39c12';
+  ctx.beginPath();
+  ctx.ellipse(2, 6, 12, 7, 0, 0, Math.PI*2);
+  ctx.fill();
+  // Scales
+  ctx.fillStyle = '#e74c3c';
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.ellipse(-10 + i*7, -4, 4, 3, -0.3, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  // Head
+  ctx.fillStyle = '#e74c3c';
+  ctx.beginPath();
+  ctx.ellipse(22, -2, 16, 11, 0.2, 0, Math.PI*2);
+  ctx.fill();
+  // Snout
+  ctx.fillStyle = '#c0392b';
+  ctx.beginPath();
+  ctx.ellipse(34, 2, 8, 6, 0.3, 0, Math.PI*2);
+  ctx.fill();
+  // Nostril
+  ctx.fillStyle = '#7b241c';
+  ctx.beginPath(); ctx.arc(36, 1, 2, 0, Math.PI*2); ctx.fill();
+  // Eye
+  ctx.fillStyle = '#f1c40f';
+  ctx.beginPath(); ctx.arc(20, -6, 5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#000';
+  ctx.beginPath(); ctx.arc(21, -6, 2.5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(22, -7, 1, 0, Math.PI*2); ctx.fill();
+  // Horn
+  ctx.fillStyle = '#f39c12';
+  ctx.beginPath();
+  ctx.moveTo(18, -12);
+  ctx.lineTo(14, -22);
+  ctx.lineTo(22, -14);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// ============================================================
+// INIT
+// ============================================================
+updateHomeStats();
+</script>
+</body>
+</html>
